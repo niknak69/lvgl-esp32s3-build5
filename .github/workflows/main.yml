@@ -1,0 +1,44 @@
+name: Build lvgl_micropython for ESP32-S3 (Docker)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v5.2
+
+    steps:
+      - name: Checkout kdschlosser fork with submodules
+        uses: actions/checkout@v4
+        with:
+          repository: lvgl-micropython/lvgl_micropython
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Sanity checks
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 --version
+          ls -la
+          test -f make.py || (echo "make.py missing" && exit 10)
+
+      # IMPORTANT: Use the fork's flags instead of "-C mpy-cross"
+      - name: Build firmware (ESP32_GENERIC_S3)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          source /opt/esp/idf/export.sh
+          # Build mpy-cross and fetch submodules via flags,
+          # then build the ESP32 S3 target.
+          python3 make.py esp32 -mpy_cross -submodules BOARD=ESP32_GENERIC_S3
+          ls -la ports/esp32/build-ESP32_GENERIC_S3
+          test -f ports/esp32/build-ESP32_GENERIC_S3/firmware.bin
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: ports/esp32/build-ESP32_GENERIC_S3/firmware.bin
